@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "UyGo — O'zbekiston ko'chmas mulk (kvartira, hovli-kottej, tijorat binolari) sotish va ijaraga berish platformasi",
   "main": "server/index.js",
+  "engines": {
+    "node": "20.x"
+  },
   "scripts": {
     "start": "node server/index.js",
     "server": "node server/index.js",
