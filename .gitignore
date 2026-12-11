@@ -1,0 +1,11 @@
+node_modules/
+client/node_modules/
+client/dist/
+.env
+server/uygo.db
+server/uploads/images/*
+server/uploads/videos/*
+!server/uploads/images/.gitkeep
+!server/uploads/videos/.gitkeep
+.DS_Store
+*.log

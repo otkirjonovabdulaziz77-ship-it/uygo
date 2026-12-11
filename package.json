@@ -1,0 +1,40 @@
+{
+  "name": "uygo",
+  "version": "1.0.0",
+  "description": "UyGo — O'zbekiston ko'chmas mulk (kvartira, hovli-kottej, tijorat binolari) sotish va ijaraga berish platformasi",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "server": "node server/index.js",
+    "client": "npm --prefix client run dev",
+    "build": "npm --prefix client run build",
+    "render-build": "npm install && npm --prefix client install && npm --prefix client run build",
+    "dev": "node server/index.js"
+  },
+  "keywords": [
+    "uygo",
+    "real-estate",
+    "uzbekistan",
+    "kvartira",
+    "kottej",
+    "arenda",
+    "isuzugo-architecture"
+  ],
+  "license": "ISC",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cloudinary": "^2.5.1",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "grammy": "^1.35.0",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^1.4.5-lts.1",
+    "pg": "^8.13.1",
+    "sharp": "^0.33.5",
+    "sqlite3": "^5.1.7",
+    "uuid": "^11.0.5"
+  }
+}
