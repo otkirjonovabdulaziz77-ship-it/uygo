@@ -2,6 +2,8 @@ const fs = require('fs');
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
+console.log('DB-0: db.js yuklandi, DATABASE_URL bor:', Boolean(process.env.DATABASE_URL));
+
 const isPostgres = Boolean(process.env.DATABASE_URL);
 let query, run, get, initDB, pool;
 
@@ -44,7 +46,9 @@ if (isPostgres) {
 
   initDB = async () => {
     console.log('DB-A: schema.sql oqilyapti...');
-    const schemaSql = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
+    const schemaPath = path.join(__dirname, 'schema.sql');
+    console.log('DB-A2: schemaPath =', schemaPath, 'mavjud:', fs.existsSync(schemaPath));
+    const schemaSql = fs.readFileSync(schemaPath, 'utf8');
     console.log('DB-B: pool.query(schemaSql) boshlandi...');
     await pool.query(schemaSql);
     console.log('DB-C: ALTER TABLE boshlandi...');
