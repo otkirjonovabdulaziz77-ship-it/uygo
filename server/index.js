@@ -85,4 +85,4 @@ async function bootstrap() {
     console.error('❌ Serverni ishga tushirishda xatolik:', err);
     process.exit(1);
   }
-};
+}
