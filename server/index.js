@@ -26,6 +26,7 @@ console.log('F: tours3d yuklandi');
 const app = express();
 const PORT = process.env.PORT || 5001;
 
+console.log('G: app yaratildi');
 app.set('trust proxy', 1);
 app.use(helmetMiddleware);
 app.use(corsMiddleware);
@@ -41,6 +42,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/listings', listingsRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/tours3d', tours3dRoutes);
+console.log('H: routelar ulandi');
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', service: 'UyGo Real Estate API', timestamp: new Date().toISOString() });
@@ -60,19 +62,6 @@ if (fs.existsSync(clientDist)) {
 
 async function bootstrap() {
   try {
-    await initDB();
-    startTelegramBot();
-    app.listen(PORT, () => {
-      console.log(`🚀 UyGo server ishga tushdi: http://localhost:${PORT}`);
-    });
-  } catch (err) {
-    console.error('❌ Serverni ishga tushirishda xatolik:', err);
-    process.exit(1);
-  }
-}
-
-async function bootstrap() {
-  try {
     console.log('1. initDB boshlandi...');
     await initDB();
     console.log('2. initDB tugadi, telegram bot boshlanyapti...');
@@ -86,3 +75,6 @@ async function bootstrap() {
     process.exit(1);
   }
 }
+
+console.log('I: bootstrap chaqirilyapti');
+bootstrap();
