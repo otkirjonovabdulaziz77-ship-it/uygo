@@ -24,7 +24,6 @@ const tours3dRoutes = require('./routes/tours3d');
 console.log('F: tours3d yuklandi');
 
 const app = express();
-const app = express();
 const PORT = process.env.PORT || 5001;
 
 app.set('trust proxy', 1);
