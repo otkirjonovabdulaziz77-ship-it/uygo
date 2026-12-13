@@ -61,4 +61,18 @@ async function bootstrap() {
   }
 }
 
-bootstrap();
+async function bootstrap() {
+  try {
+    console.log('1. initDB boshlandi...');
+    await initDB();
+    console.log('2. initDB tugadi, telegram bot boshlanyapti...');
+    startTelegramBot();
+    console.log('3. Bot chaqirildi, server listen qilyapti...');
+    app.listen(PORT, () => {
+      console.log(`🚀 UyGo server ishga tushdi: http://localhost:${PORT}`);
+    });
+  } catch (err) {
+    console.error('❌ Serverni ishga tushirishda xatolik:', err);
+    process.exit(1);
+  }
+};
