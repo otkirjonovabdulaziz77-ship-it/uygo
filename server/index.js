@@ -6,13 +6,24 @@ const express = require('express');
 const { initDB } = require('./db');
 const { corsMiddleware, helmetMiddleware, apiLimiter } = require('./middleware/security');
 const { UPLOAD_ROOT } = require('./services/media');
+console.log('A: media yuklandi');
+
 const { startTelegramBot } = require('./services/telegram');
+console.log('B: telegram yuklandi');
 
 const authRoutes = require('./routes/auth');
-const listingsRoutes = require('./routes/listings');
-const adminRoutes = require('./routes/admin');
-const tours3dRoutes = require('./routes/tours3d');
+console.log('C: auth yuklandi');
 
+const listingsRoutes = require('./routes/listings');
+console.log('D: listings yuklandi');
+
+const adminRoutes = require('./routes/admin');
+console.log('E: admin yuklandi');
+
+const tours3dRoutes = require('./routes/tours3d');
+console.log('F: tours3d yuklandi');
+
+const app = express();
 const app = express();
 const PORT = process.env.PORT || 5001;
 
