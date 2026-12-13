@@ -43,9 +43,13 @@ if (isPostgres) {
   };
 
   initDB = async () => {
+    console.log('DB-A: schema.sql oqilyapti...');
     const schemaSql = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
+    console.log('DB-B: pool.query(schemaSql) boshlandi...');
     await pool.query(schemaSql);
+    console.log('DB-C: ALTER TABLE boshlandi...');
     await pool.query(`ALTER TABLE listings ADD COLUMN IF NOT EXISTS has_3d_tour BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {});
+    console.log('DB-D: seedAdmin boshlandi...');
     await seedAdmin();
     console.log('✅ PostgreSQL ma’lumotlar bazasi va barcha jadvallar tayyor.');
   };
