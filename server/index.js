@@ -11,6 +11,7 @@ const { startTelegramBot } = require('./services/telegram');
 const authRoutes = require('./routes/auth');
 const listingsRoutes = require('./routes/listings');
 const adminRoutes = require('./routes/admin');
+const tours3dRoutes = require('./routes/tours3d');
 
 const app = express();
 const PORT = process.env.PORT || 5001;
@@ -29,6 +30,7 @@ app.use('/uploads', express.static(UPLOAD_ROOT, { maxAge: '7d' }));
 app.use('/api/auth', authRoutes);
 app.use('/api/listings', listingsRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/tours3d', tours3dRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', service: 'UyGo Real Estate API', timestamp: new Date().toISOString() });

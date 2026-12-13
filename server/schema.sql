@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS listings (
     vip_until TIMESTAMPTZ DEFAULT NULL,
     views_count INTEGER NOT NULL DEFAULT 0,
     has_video BOOLEAN NOT NULL DEFAULT FALSE,
+    has_3d_tour BOOLEAN NOT NULL DEFAULT FALSE,
 
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -125,3 +126,19 @@ CREATE TABLE IF NOT EXISTS app_settings (
     key VARCHAR(80) PRIMARY KEY,
     value TEXT NOT NULL DEFAULT ''
 );
+
+-- 4K Ultra-HD 3D Virtual Tour & Interaktiv Maket jadvali
+CREATE TABLE IF NOT EXISTS virtual_tours_3d (
+    id SERIAL PRIMARY KEY,
+    listing_id INTEGER UNIQUE NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+    status VARCHAR(20) NOT NULL DEFAULT 'processing' CHECK (status IN ('processing', 'ready', 'failed')),
+    progress INTEGER NOT NULL DEFAULT 0,
+    quality_profile VARCHAR(20) NOT NULL DEFAULT '4K_ULTRA',
+    source_video_url TEXT DEFAULT '',
+    rooms_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+    error_message TEXT DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_tours3d_status ON virtual_tours_3d (status);

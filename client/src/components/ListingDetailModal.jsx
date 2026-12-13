@@ -2,10 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import {
   X, ChevronLeft, ChevronRight, Phone, Send, Heart, Flag, MapPin,
-  ShieldCheck, Maximize2, Layers, BedDouble, Video, CheckCircle2
+  ShieldCheck, Maximize2, Layers, BedDouble, Video, CheckCircle2, Box
 } from 'lucide-react';
 import { AVAILABILITY_LABELS, DEAL_TYPES, PROPERTY_TYPES, formatPrice } from '../data/uzbekistan';
 import { MapComponent } from './MapComponent';
+import { Tour3DPlayer } from './Tour3DPlayer';
 
 export const ListingDetailModal = ({ listingId, onClose, onOpenAuth }) => {
   const { user, token } = useAuth();
@@ -13,6 +14,7 @@ export const ListingDetailModal = ({ listingId, onClose, onOpenAuth }) => {
   const [loading, setLoading] = useState(true);
   const [activeIdx, setActiveIdx] = useState(0);
   const [showVideo, setShowVideo] = useState(false);
+  const [show3DTour, setShow3DTour] = useState(false);
   const [revealedPhone, setRevealedPhone] = useState(null);
   const [ownerTelegram, setOwnerTelegram] = useState('');
   const [reportOpen, setReportOpen] = useState(false);
@@ -170,15 +172,31 @@ export const ListingDetailModal = ({ listingId, onClose, onOpenAuth }) => {
                   </>
                 )}
 
-                {listing.video && (
-                  <button
-                    onClick={() => setShowVideo((v) => !v)}
-                    className="absolute bottom-3 right-3 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-md cursor-pointer"
-                  >
-                    <Video className="w-4 h-4" />
-                    {showVideo ? 'Rasmlarga qaytish' : `Video-turni ko‘rish (${listing.video.duration_seconds || 0}s)`}
-                  </button>
-                )}
+                <div className="absolute bottom-3 right-3 flex items-center gap-2">
+                  {listing.has_3d_tour ? (
+                    <button
+                      onClick={() => setShow3DTour(true)}
+                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-xs font-black flex items-center gap-1.5 shadow-lg cursor-pointer"
+                    >
+                      <Box className="w-4 h-4" />
+                      3D Ko‘rish (4K)
+                    </button>
+                  ) : listing.tour_3d_status === 'processing' ? (
+                    <span className="px-3.5 py-2 rounded-xl bg-amber-500/95 text-slate-950 text-xs font-black">
+                      3D Maket tayyorlanmoqda...
+                    </span>
+                  ) : null}
+
+                  {listing.video && (
+                    <button
+                      onClick={() => setShowVideo((v) => !v)}
+                      className="px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-md cursor-pointer"
+                    >
+                      <Video className="w-4 h-4" />
+                      {showVideo ? 'Rasmlarga qaytish' : `Video (${listing.video.duration_seconds || 0}s)`}
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="flex gap-2 overflow-x-auto pb-1">
@@ -337,6 +355,16 @@ export const ListingDetailModal = ({ listingId, onClose, onOpenAuth }) => {
           </div>
         )}
       </div>
+
+      {show3DTour && (
+        <Tour3DPlayer
+          listingId={listingId}
+          listingTitle={listing?.title}
+          ownerPhone={revealedPhone || ''}
+          ownerTelegram={ownerTelegram || listing?.owner_telegram || ''}
+          onClose={() => setShow3DTour(false)}
+        />
+      )}
     </div>
   );
 };

@@ -41,6 +41,16 @@ export const ListingCard = ({ listing, onOpenDetail, onToggleFavorite, isFavorit
                 <Video className="w-3 h-3" /> Video
               </span>
             )}
+            {listing.tour_3d_status === 'processing' && (
+              <span className="px-2 py-1 rounded-full bg-amber-500/95 text-slate-950 text-[10px] font-black animate-pulse">
+                3D tayyorlanmoqda...
+              </span>
+            )}
+            {listing.has_3d_tour && listing.tour_3d_status !== 'processing' && (
+              <span className="px-2 py-1 rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-[10px] font-black shadow-sm">
+                3D (4K)
+              </span>
+            )}
           </div>
 
           {/* Favorite Heart */}

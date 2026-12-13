@@ -8,7 +8,10 @@ const {
   processAndSaveImage,
   processAndSaveVideo,
   deleteMediaAssets,
+  UPLOAD_ROOT,
 } = require('../services/media');
+const path = require('path');
+const { enqueueTour3DJob } = require('../services/tour3dWorker');
 
 const router = express.Router();
 
@@ -43,6 +46,16 @@ async function attachMediaToListings(listings) {
     ids
   );
 
+  const tourRows = await query(
+    `SELECT listing_id, status, progress FROM virtual_tours_3d WHERE listing_id IN (${placeholders})`,
+    ids
+  ).catch(() => []);
+
+  const tourByListing = new Map();
+  for (const t of tourRows) {
+    tourByListing.set(t.listing_id, t);
+  }
+
   const byListing = new Map();
   for (const m of mediaRows) {
     if (!byListing.has(m.listing_id)) byListing.set(m.listing_id, []);
@@ -51,6 +64,7 @@ async function attachMediaToListings(listings) {
 
   return listings.map((l) => {
     const media = byListing.get(l.id) || [];
+    const tour = tourByListing.get(l.id) || null;
     return {
       ...l,
       amenities: parseAmenities(l.amenities),
@@ -58,6 +72,9 @@ async function attachMediaToListings(listings) {
       utilities_included: Boolean(l.utilities_included),
       is_vip: Boolean(l.is_vip),
       has_video: Boolean(l.has_video),
+      has_3d_tour: Boolean(l.has_3d_tour || tour?.status === 'ready'),
+      tour_3d_status: tour?.status || null,
+      tour_3d_progress: tour?.progress ?? 0,
       owner_verified: Boolean(l.owner_verified),
       images: media.filter((m) => m.media_type === 'image'),
       video: media.find((m) => m.media_type === 'video') || null,
@@ -422,10 +439,22 @@ router.post(
         );
       }
 
+      // 5. 4K 3D Virtual Tur & Maket konversiyasini asinxron navbatga qo'yish
+      await enqueueTour3DJob({
+        listingId,
+        sourceVideoUrl: savedVideo?.url || '',
+        videoLocalPath:
+          savedVideo && savedVideo.storage_provider === 'local'
+            ? path.join(UPLOAD_ROOT, savedVideo.public_id)
+            : '',
+        durationSeconds: savedVideo?.duration_seconds || 0,
+        fallbackImages: savedImages.map((i) => i.url),
+      }).catch(() => {});
+
       res.status(201).json({
         ok: true,
         id: listingId,
-        message: 'E’loningiz muvaffaqiyatli yuborildi va moderatsiya navbatiga qo‘shildi!',
+        message: 'E’loningiz muvaffaqiyatli yuborildi! 3D Maket tayyorlanmoqda va moderatsiya navbatiga qo‘shildi.',
       });
     } catch (err) {
       // Xatolik yuz bersa yuklangan rasmlarni tozalash

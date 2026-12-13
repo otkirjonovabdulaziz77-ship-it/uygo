@@ -45,6 +45,7 @@ if (isPostgres) {
   initDB = async () => {
     const schemaSql = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
     await pool.query(schemaSql);
+    await pool.query(`ALTER TABLE listings ADD COLUMN IF NOT EXISTS has_3d_tour BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {});
     await seedAdmin();
     console.log('✅ PostgreSQL ma’lumotlar bazasi va barcha jadvallar tayyor.');
   };
@@ -136,6 +137,7 @@ if (isPostgres) {
         vip_until DATETIME DEFAULT NULL,
         views_count INTEGER NOT NULL DEFAULT 0,
         has_video INTEGER NOT NULL DEFAULT 0,
+        has_3d_tour INTEGER NOT NULL DEFAULT 0,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );`,
@@ -170,6 +172,18 @@ if (isPostgres) {
       `CREATE TABLE IF NOT EXISTS app_settings (
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL DEFAULT ''
+      );`,
+      `CREATE TABLE IF NOT EXISTS virtual_tours_3d (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        listing_id INTEGER UNIQUE NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+        status TEXT NOT NULL DEFAULT 'processing' CHECK (status IN ('processing', 'ready', 'failed')),
+        progress INTEGER NOT NULL DEFAULT 0,
+        quality_profile TEXT NOT NULL DEFAULT '4K_ULTRA',
+        source_video_url TEXT DEFAULT '',
+        rooms_json TEXT NOT NULL DEFAULT '[]',
+        error_message TEXT DEFAULT '',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );`,
       `CREATE INDEX IF NOT EXISTS idx_listings_mod_vip ON listings (moderation_status, is_vip, created_at);`,
       `CREATE INDEX IF NOT EXISTS idx_listings_search ON listings (deal_type, property_type, region, district, rooms);`,

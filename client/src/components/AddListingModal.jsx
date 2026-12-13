@@ -430,32 +430,47 @@ export const AddListingModal = ({ open, onClose, onCreated }) => {
               </div>
             )}
 
-            {/* Video-tur */}
-            <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center shrink-0">
-                  <Video className="w-5 h-5" />
+            {/* Video-tur + 4K 3D Maket Yo'riqnomasi */}
+            <div className="p-4 rounded-2xl border border-blue-200 bg-gradient-to-br from-slate-50 to-blue-50/60 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+                    <Video className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-extrabold text-slate-900">4K 3D Virtual Tur uchun Video-tur (Ixtiyoriy)</p>
+                    <p className="text-[11px] text-slate-600">Maksimal 3 daqiqa (180 soniya) va 100 MB • Tavsiya: 4K / Full HD (60fps)</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-xs font-extrabold text-slate-800">Video-tur (Ixtiyoriy)</p>
-                  <p className="text-[11px] text-slate-500">Maksimal 3 daqiqa (180 soniya) va 100 MB (MP4/MOV)</p>
+                <div className="flex items-center gap-2">
+                  {videoFile && (
+                    <span className="text-xs font-bold text-emerald-700 flex items-center gap-1">
+                      <CheckCircle2 className="w-4 h-4" /> {videoDuration}s
+                    </span>
+                  )}
+                  <label className="px-3.5 py-2 rounded-xl bg-white border border-blue-300 text-xs font-extrabold text-blue-700 hover:bg-blue-50 cursor-pointer shadow-xs">
+                    {videoFile ? 'Boshqa video' : 'Video yuklash'}
+                    <input
+                      type="file"
+                      accept="video/mp4,video/quicktime"
+                      onChange={handleVideoSelect}
+                      className="hidden"
+                    />
+                  </label>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                {videoFile && (
-                  <span className="text-xs font-bold text-emerald-700 flex items-center gap-1">
-                    <CheckCircle2 className="w-4 h-4" /> {videoDuration}s
-                  </span>
-                )}
-                <label className="px-3.5 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer">
-                  {videoFile ? 'Boshqa video' : 'Video yuklash'}
-                  <input
-                    type="file"
-                    accept="video/mp4,video/quicktime"
-                    onChange={handleVideoSelect}
-                    className="hidden"
-                  />
-                </label>
+
+              {/* Aqlli Suratga Olish Yo'riqnomasi */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-blue-200/70">
+                <div className="p-2.5 rounded-xl bg-white/80 border border-blue-100 text-[11px] font-semibold text-slate-700">
+                  📱 <b>Gorizontal ushlang:</b> 4K 3D maket tiniq chiqishi uchun telefonni yonboshlab oling.
+                </div>
+                <div className="p-2.5 rounded-xl bg-white/80 border border-blue-100 text-[11px] font-semibold text-slate-700">
+                  🔄 <b>Sekin 360° aylaning:</b> Har bir xona o‘rtasida turib keskin silkitmasdan aylaning.
+                </div>
+                <div className="p-2.5 rounded-xl bg-white/80 border border-blue-100 text-[11px] font-semibold text-slate-700">
+                  💡 <b>Chiroqlarni yoqing:</b> Yorug‘lik 4K detallashtirish uchun juda muhim.
+                </div>
               </div>
             </div>
           </section>
