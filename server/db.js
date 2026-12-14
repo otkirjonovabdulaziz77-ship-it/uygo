@@ -2,8 +2,6 @@ const fs = require('fs');
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
-console.log('DB-0: db.js yuklandi, DATABASE_URL bor:', Boolean(process.env.DATABASE_URL));
-
 const isPostgres = Boolean(process.env.DATABASE_URL);
 let query, run, get, initDB, pool;
 
@@ -35,7 +33,7 @@ if (isPostgres) {
   run = async (sql, params = []) => {
     const pgSql = translateSql(sql);
     const isInsert = pgSql.trim().toUpperCase().startsWith('INSERT');
-    const finalSql = isInsert && !/RETURNING\s+/i.test(pgSql) ? `${pgSql} RETURNING id` : pgSql;
+    const finalSql = isInsert && !/RETURNING\s+/i.test(pgSql) ? `${pgSql} RETURNING *` : pgSql;
     const res = await pool.query(finalSql, params);
     return { id: res.rows[0]?.id ?? null, changes: res.rowCount };
   };
@@ -46,7 +44,6 @@ if (isPostgres) {
   };
 
   initDB = async () => {
-    console.log('DB-A: schema.sql oqilyapti...');
     const schemaPath = path.join(__dirname, 'schema.sql');
     const schemaSql = fs.readFileSync(schemaPath, 'utf8');
     const statements = schemaSql
@@ -54,15 +51,11 @@ if (isPostgres) {
       .map((s) => s.trim())
       .filter((s) => s.length > 0);
 
-    console.log(`DB-B: ${statements.length} ta SQL buyruq bajarilmoqda...`);
     for (let idx = 0; idx < statements.length; idx++) {
       await pool.query(statements[idx]);
     }
 
-    console.log('DB-C: ALTER TABLE tekshirilmoqda...');
     await pool.query(`ALTER TABLE listings ADD COLUMN IF NOT EXISTS has_3d_tour BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {});
-
-    console.log('DB-D: seedAdmin boshlandi...');
     await seedAdmin();
     console.log('✅ PostgreSQL ma’lumotlar bazasi va barcha jadvallar tayyor.');
   };
