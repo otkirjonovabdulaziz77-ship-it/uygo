@@ -9,12 +9,13 @@ let query, run, get, initDB, pool;
 
 if (isPostgres) {
   const { Pool } = require('pg');
+  const rawUrl = (process.env.DATABASE_URL || '').trim();
   pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
+    connectionString: rawUrl,
     ssl: process.env.PG_SSL_DISABLE === 'true' ? false : { rejectUnauthorized: false },
-    max: 15,
+    max: 10,
     idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 10000,
+    connectionTimeoutMillis: 15000,
   });
 
   pool.on('error', (err) => {
@@ -47,12 +48,20 @@ if (isPostgres) {
   initDB = async () => {
     console.log('DB-A: schema.sql oqilyapti...');
     const schemaPath = path.join(__dirname, 'schema.sql');
-    console.log('DB-A2: schemaPath =', schemaPath, 'mavjud:', fs.existsSync(schemaPath));
     const schemaSql = fs.readFileSync(schemaPath, 'utf8');
-    console.log('DB-B: pool.query(schemaSql) boshlandi...');
-    await pool.query(schemaSql);
-    console.log('DB-C: ALTER TABLE boshlandi...');
+    const statements = schemaSql
+      .split(';')
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
+
+    console.log(`DB-B: ${statements.length} ta SQL buyruq bajarilmoqda...`);
+    for (let idx = 0; idx < statements.length; idx++) {
+      await pool.query(statements[idx]);
+    }
+
+    console.log('DB-C: ALTER TABLE tekshirilmoqda...');
     await pool.query(`ALTER TABLE listings ADD COLUMN IF NOT EXISTS has_3d_tour BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {});
+
     console.log('DB-D: seedAdmin boshlandi...');
     await seedAdmin();
     console.log('✅ PostgreSQL ma’lumotlar bazasi va barcha jadvallar tayyor.');
