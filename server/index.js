@@ -29,13 +29,35 @@ const PORT = process.env.PORT || 5001;
 console.log('G: app yaratildi');
 app.set('trust proxy', 1);
 
-app.use(helmetMiddleware || ((req, res, next) => next()));
+if (typeof helmetMiddleware === 'function') {
+  app.use((req, res, next) => {
+    helmetMiddleware(req, res, (err) => {
+      if (err) {
+        console.error('[HELMET SKIPPED ERR]:', err.message);
+        return next();
+      }
+      next();
+    });
+  });
+}
+
 app.use((req, res, next) => {
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   next();
 });
 
-app.use(corsMiddleware);
+if (typeof corsMiddleware === 'function') {
+  app.use((req, res, next) => {
+    corsMiddleware(req, res, (err) => {
+      if (err) {
+        console.error('[CORS SKIPPED ERR]:', err.message);
+        return next();
+      }
+      next();
+    });
+  });
+}
+
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use('/api', apiLimiter);
@@ -55,12 +77,15 @@ app.get('/api/health', (req, res) => {
 });
 
 // Production da React build fayllarini uzatish
-const clientDist = path.join(__dirname, '..', 'client', 'dist');
+const clientDist = path.resolve(__dirname, '..', 'client', 'dist');
+console.log('clientDist path:', clientDist, 'exists:', fs.existsSync(clientDist));
+
 if (fs.existsSync(clientDist)) {
   app.use(
     express.static(clientDist, {
       maxAge: '1d',
       index: false,
+      fallthrough: true,
       setHeaders: (res, filePath) => {
         if (filePath.endsWith('index.html')) {
           res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
@@ -75,23 +100,22 @@ if (fs.existsSync(clientDist)) {
       req.path.startsWith('/uploads/') ||
       req.path.startsWith('/assets/')
     ) {
-      return res.status(404).end();
+      return res.status(404).type('text/plain').send('Not found');
     }
 
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.sendFile(path.join(clientDist, 'index.html'), (err) => {
       if (err && !res.headersSent) {
-        res.status(500).send('Frontend yuklanmadi');
+        console.error('[SENDFILE ERR]:', err);
+        res.status(500).type('text/plain').send('Frontend yuklanmadi');
       }
     });
   });
-} else {
-  console.warn('⚠️ client/dist topilmadi:', clientDist);
 }
 
 // Express xatolarini tutuvchi middleware
 app.use((err, req, res, next) => {
-  console.error('[EXPRESS ERROR]:', err);
+  console.error('[EXPRESS ERROR]:', req.method, req.url, err);
   if (res.headersSent) {
     return next(err);
   }
