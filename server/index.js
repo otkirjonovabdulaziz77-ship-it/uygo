@@ -28,7 +28,16 @@ const PORT = process.env.PORT || 5001;
 
 console.log('G: app yaratildi');
 app.set('trust proxy', 1);
-app.use(helmetMiddleware);
+
+app.use(
+  helmetMiddleware ||
+    ((req, res, next) => next())
+);
+app.use((req, res, next) => {
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  next();
+});
+
 app.use(corsMiddleware);
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
@@ -51,14 +60,34 @@ app.get('/api/health', (req, res) => {
 // Production da React build fayllarini uzatish
 const clientDist = path.join(__dirname, '..', 'client', 'dist');
 if (fs.existsSync(clientDist)) {
-  app.use(express.static(clientDist));
+  app.use(express.static(clientDist, { maxAge: '1d', index: false }));
+
   app.get('*', (req, res) => {
-    if (req.path.startsWith('/api/') || req.path.startsWith('/uploads/')) {
+    if (
+      req.path.startsWith('/api/') ||
+      req.path.startsWith('/uploads/') ||
+      req.path.startsWith('/assets/')
+    ) {
       return res.status(404).json({ error: 'Topilmadi' });
     }
-    res.sendFile(path.join(clientDist, 'index.html'));
+
+    const indexHtml = path.join(clientDist, 'index.html');
+    res.sendFile(indexHtml, (err) => {
+      if (err && !res.headersSent) {
+        res.status(500).send('Frontend yuklanmadi');
+      }
+    });
   });
 }
+
+// Express xatolarini tutuvchi middleware
+app.use((err, req, res, next) => {
+  console.error('[EXPRESS ERROR]:', err);
+  if (res.headersSent) {
+    return next(err);
+  }
+  res.status(err.status || 500).json({ error: err.message || 'Server xatosi' });
+});
 
 async function bootstrap() {
   try {
