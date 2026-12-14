@@ -29,10 +29,7 @@ const PORT = process.env.PORT || 5001;
 console.log('G: app yaratildi');
 app.set('trust proxy', 1);
 
-app.use(
-  helmetMiddleware ||
-    ((req, res, next) => next())
-);
+app.use(helmetMiddleware || ((req, res, next) => next()));
 app.use((req, res, next) => {
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   next();
@@ -60,7 +57,17 @@ app.get('/api/health', (req, res) => {
 // Production da React build fayllarini uzatish
 const clientDist = path.join(__dirname, '..', 'client', 'dist');
 if (fs.existsSync(clientDist)) {
-  app.use(express.static(clientDist, { maxAge: '1d', index: false }));
+  app.use(
+    express.static(clientDist, {
+      maxAge: '1d',
+      index: false,
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('index.html')) {
+          res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+        }
+      },
+    })
+  );
 
   app.get('*', (req, res) => {
     if (
@@ -68,16 +75,18 @@ if (fs.existsSync(clientDist)) {
       req.path.startsWith('/uploads/') ||
       req.path.startsWith('/assets/')
     ) {
-      return res.status(404).json({ error: 'Topilmadi' });
+      return res.status(404).end();
     }
 
-    const indexHtml = path.join(clientDist, 'index.html');
-    res.sendFile(indexHtml, (err) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.sendFile(path.join(clientDist, 'index.html'), (err) => {
       if (err && !res.headersSent) {
         res.status(500).send('Frontend yuklanmadi');
       }
     });
   });
+} else {
+  console.warn('⚠️ client/dist topilmadi:', clientDist);
 }
 
 // Express xatolarini tutuvchi middleware
