@@ -366,7 +366,7 @@ router.post(
       // 1. Rasmlarni WebP ga siqish va yuklash
       const savedImages = [];
       for (let i = 0; i < imageFiles.length; i++) {
-        const saved = await processAndSaveImage(imageFiles[i].buffer);
+        const saved = await processAndSaveImage(imageFiles[i]);
         savedImages.push({ ...saved, sort_order: i });
         uploadedMediaForRollback.push({ ...saved, media_type: 'image' });
       }

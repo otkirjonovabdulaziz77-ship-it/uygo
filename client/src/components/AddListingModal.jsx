@@ -32,6 +32,7 @@ export const AddListingModal = ({ open, onClose, onCreated }) => {
 
   const [images, setImages] = useState([]); // { file, preview }
   const [videoFile, setVideoFile] = useState(null);
+  const [videoPreview, setVideoPreview] = useState('');
   const [videoDuration, setVideoDuration] = useState(0);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -77,8 +78,11 @@ export const AddListingModal = ({ open, onClose, onCreated }) => {
   const handleVideoSelect = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!['video/mp4', 'video/quicktime'].includes(file.type)) {
-      setError('Faqat MP4 yoki MOV video formatlari ruxsat etiladi!');
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    const okExt = ['mp4', 'mov', 'webm', 'm4v', '3gp', 'ogv'].includes(ext);
+    const okMime = file.type.startsWith('video/') || file.type === 'application/octet-stream' || !file.type;
+    if (!okExt && !okMime) {
+      setError('Faqat MP4, MOV, WebM, M4V yoki 3GP video formatlari ruxsat etiladi!');
       return;
     }
     if (file.size > 100 * 1024 * 1024) {
@@ -86,22 +90,33 @@ export const AddListingModal = ({ open, onClose, onCreated }) => {
       return;
     }
 
+    const previewUrl = URL.createObjectURL(file);
+    setError('');
+    setVideoFile(file);
+    setVideoPreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return previewUrl;
+    });
+
     const tempVideo = document.createElement('video');
     tempVideo.preload = 'metadata';
     tempVideo.onloadedmetadata = () => {
-      window.URL.revokeObjectURL(tempVideo.src);
       const dur = Math.round(tempVideo.duration || 0);
       if (dur > 180) {
         setError(`Video davomiyligi maksimal 3 daqiqa (180 soniya) bo‘lishi kerak! Sizning video: ${dur} soniya.`);
         setVideoFile(null);
         setVideoDuration(0);
+        setVideoPreview('');
+        URL.revokeObjectURL(previewUrl);
       } else {
-        setError('');
-        setVideoFile(file);
         setVideoDuration(dur);
       }
     };
-    tempVideo.src = URL.createObjectURL(file);
+    tempVideo.onerror = () => {
+      // Allow upload even if browser can't read metadata locally (server validates safely)
+      setVideoDuration(0);
+    };
+    tempVideo.src = previewUrl;
   };
 
   const hasEnoughImages = images.length >= 7;
@@ -149,7 +164,9 @@ export const AddListingModal = ({ open, onClose, onCreated }) => {
         headers: { Authorization: `Bearer ${token}` },
         body: fd,
       });
-      const data = await res.json();
+      const rawText = await res.text();
+      let data = {};
+      try { data = JSON.parse(rawText); } catch { data = { error: rawText && rawText.length < 180 ? rawText : `Server xatosi (HTTP ${res.status})` }; }
       if (!res.ok) throw new Error(data.error || 'E’lon yuklashda xatolik');
 
       onCreated?.();
@@ -452,13 +469,30 @@ export const AddListingModal = ({ open, onClose, onCreated }) => {
                     {videoFile ? 'Boshqa video' : 'Video yuklash'}
                     <input
                       type="file"
-                      accept="video/mp4,video/quicktime"
+                      accept="video/*,.mp4,.mov,.webm,.m4v,.3gp"
                       onChange={handleVideoSelect}
                       className="hidden"
                     />
                   </label>
                 </div>
               </div>
+              {videoPreview && (
+                <div className="mt-3 relative rounded-xl overflow-hidden bg-black border border-slate-300">
+                  <video src={videoPreview} controls playsInline className="w-full max-h-56 object-contain" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      URL.revokeObjectURL(videoPreview);
+                      setVideoPreview('');
+                      setVideoFile(null);
+                      setVideoDuration(0);
+                    }}
+                    className="absolute top-2 right-2 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold shadow cursor-pointer"
+                  >
+                    O‘chirish
+                  </button>
+                </div>
+              )}
 
               {/* Aqlli Suratga Olish Yo'riqnomasi */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-blue-200/70">

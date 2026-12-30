@@ -12,27 +12,138 @@
   font-family: inherit;
 }
 
-.price-marker-pin {
-  background: #0f172a;
-  color: #ffffff;
-  font-weight: 800;
-  font-size: 11px;
-  padding: 4px 8px;
-  border-radius: 9999px;
-  border: 2px solid #ffffff;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.35);
+/* Modern 3D glossy teardrop ("tomchi") house pins */
+@keyframes uygoPinDrop {
+  0%   { opacity: 0; transform: translateY(-28px) scale(0.65); }
+  68%  { opacity: 1; transform: translateY(3px) scale(1.06); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes uygoPinPulse {
+  0%   { transform: scale(0.5); opacity: 0.72; }
+  75%  { transform: scale(1.75); opacity: 0; }
+  100% { transform: scale(1.75); opacity: 0; }
+}
+
+.uygo-drop-wrap {
+  position: relative;
+  width: 46px;
+  height: 58px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  animation: uygoPinDrop 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+  cursor: pointer;
+}
+
+.uygo-drop-wrap:hover .uygo-drop-body {
+  transform: rotate(-45deg) scale(1.12) translateY(-3px);
+}
+
+.uygo-drop-price {
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  transform: translateX(-50%);
   white-space: nowrap;
-  display: inline-flex;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #ffffff;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.32);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.uygo-drop-wrap.vip .uygo-drop-price {
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+}
+
+.uygo-drop-body {
+  width: 38px;
+  height: 38px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: linear-gradient(135deg, #2563eb 0%, #4338ca 100%);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 9px 20px rgba(15, 23, 42, 0.38), inset 0 2px 5px rgba(255, 255, 255, 0.45);
+  display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.15s ease;
+  position: relative;
+  z-index: 2;
+  margin-bottom: 6px;
+  transition: transform 0.18s ease;
 }
 
-.price-marker-pin:hover {
-  transform: scale(1.08);
-  background: #2563eb;
+.uygo-drop-body::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  width: 11px;
+  height: 6px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.5);
+  transform: rotate(35deg);
+  pointer-events: none;
 }
 
-.price-marker-pin.vip {
-  background: linear-gradient(135deg, #f59e0b, #ea580c);
+.uygo-drop-wrap.vip .uygo-drop-body {
+  background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+}
+
+.uygo-drop-wrap.picker .uygo-drop-body {
+  background: linear-gradient(135deg, #ec4899 0%, #7c3aed 100%);
+}
+
+.uygo-drop-wrap.gps .uygo-drop-body {
+  background: linear-gradient(135deg, #10b981 0%, #047857 100%);
+}
+
+.uygo-drop-icon {
+  transform: rotate(45deg);
+  font-size: 17px;
+  line-height: 1;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.2));
+}
+
+.uygo-drop-shadow {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 18px;
+  height: 6px;
+  margin-left: -9px;
+  background: rgba(15, 23, 42, 0.35);
+  border-radius: 50%;
+  filter: blur(1.5px);
+  z-index: 1;
+}
+
+.uygo-drop-pulse {
+  position: absolute;
+  bottom: -1px;
+  left: 50%;
+  width: 20px;
+  height: 12px;
+  margin-left: -10px;
+  border-radius: 50%;
+  border: 2px solid #3b82f6;
+  animation: uygoPinPulse 2.1s infinite ease-out;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.uygo-drop-wrap.vip .uygo-drop-pulse { border-color: #f59e0b; }
+.uygo-drop-wrap.picker .uygo-drop-pulse { border-color: #ec4899; }
+.uygo-drop-wrap.gps .uygo-drop-pulse { border-color: #10b981; }
+
+.leaflet-popup-content-wrapper {
+  border-radius: 1rem !important;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.2) !important;
 }

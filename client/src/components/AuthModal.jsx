@@ -1,46 +1,45 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { X, Send, ShieldCheck, Phone, User, KeyRound, ExternalLink, Clock } from 'lucide-react';
+import { X, Lock, ShieldCheck, User, KeyRound, Eye, EyeOff, LogIn, UserPlus } from 'lucide-react';
+
+async function safeReadJson(res) {
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { error: text && text.length < 180 ? text : `Server xatosi (HTTP ${res.status})` };
+  }
+}
 
 export const AuthModal = ({ open, onClose }) => {
   const { saveSession } = useAuth();
-  const [tab, setTab] = useState('otp'); // 'otp' | 'admin'
-  const [step, setStep] = useState('phone'); // 'phone' | 'verify'
+  const [tab, setTab] = useState('login'); // 'login' | 'register' | 'admin'
   const [role, setRole] = useState('seeker'); // 'seeker' | 'owner'
   const [fullName, setFullName] = useState('');
-  const [phone, setPhone] = useState('+998');
-  const [code, setCode] = useState('');
+  const [loginId, setLoginId] = useState('');
+  const [password, setPassword] = useState('');
+  const [passwordConfirm, setPasswordConfirm] = useState('');
+  const [showPass, setShowPass] = useState(false);
   const [adminSecret, setAdminSecret] = useState('');
-  const [deepLink, setDeepLink] = useState('');
-  const [devHint, setDevHint] = useState('');
-  const [countdown, setCountdown] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (countdown <= 0) return;
-    const t = setTimeout(() => setCountdown((c) => c - 1), 1000);
-    return () => clearTimeout(t);
-  }, [countdown]);
-
   if (!open) return null;
 
-  const handleSendOtp = async (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
-      const res = await fetch('/api/auth/send-otp', {
+      const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, role, full_name: fullName }),
+        body: JSON.stringify({ login: loginId.trim(), password }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Kod yuborishda xatolik');
-      setDeepLink(data.telegram_deep_link || '');
-      setDevHint(data.dev_hint || '');
-      setCountdown(data.expires_in_seconds || 180);
-      setStep('verify');
+      const data = await safeReadJson(res);
+      if (!res.ok) throw new Error(data.error || 'Login yoki parol noto‘g‘ri');
+      saveSession(data.accessToken, data.refreshToken, data.user);
+      onClose();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -48,18 +47,40 @@ export const AuthModal = ({ open, onClose }) => {
     }
   };
 
-  const handleVerifyOtp = async (e) => {
+  const handleRegister = async (e) => {
     e.preventDefault();
     setError('');
+    if (fullName.trim().length < 2) {
+      setError('Ism-familiyangizni kiriting (kamida 2 ta belgi)');
+      return;
+    }
+    if (loginId.trim().length < 3) {
+      setError('Login (username) yoki telefon kamida 3 ta belgi bo‘lsin');
+      return;
+    }
+    if (password.length < 4) {
+      setError('Parol kamida 4 ta belgidan iborat bo‘lsin');
+      return;
+    }
+    if (password !== passwordConfirm) {
+      setError('Parollar bir xil emas! Qayta tekshiring.');
+      return;
+    }
+
     setLoading(true);
     try {
-      const res = await fetch('/api/auth/verify-otp', {
+      const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, code, role, full_name: fullName }),
+        body: JSON.stringify({
+          full_name: fullName.trim(),
+          login: loginId.trim(),
+          password,
+          role,
+        }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Kod noto‘g‘ri');
+      const data = await safeReadJson(res);
+      if (!res.ok) throw new Error(data.error || 'Ro‘yxatdan o‘tishda xatolik');
       saveSession(data.accessToken, data.refreshToken, data.user);
       onClose();
     } catch (err) {
@@ -79,7 +100,7 @@ export const AuthModal = ({ open, onClose }) => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ secret: adminSecret }),
       });
-      const data = await res.json();
+      const data = await safeReadJson(res);
       if (!res.ok) throw new Error(data.error || 'Maxfiy kalit noto‘g‘ri');
       saveSession(data.accessToken, data.refreshToken, data.user);
       onClose();
@@ -90,19 +111,13 @@ export const AuthModal = ({ open, onClose }) => {
     }
   };
 
-  const formatTimer = (sec) => {
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return `${m}:${String(s).padStart(2, '0')}`;
-  };
-
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
       <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
         <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Send className="w-5 h-5 text-sky-400" />
-            <h3 className="font-extrabold text-base">Telegram orqali kirish</h3>
+            <ShieldCheck className="w-5 h-5 text-emerald-400" />
+            <h3 className="font-extrabold text-base">UyGo — Kirish va Ro‘yxatdan o‘tish</h3>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-xl hover:bg-slate-800 cursor-pointer">
             <X className="w-5 h-5" />
@@ -111,15 +126,24 @@ export const AuthModal = ({ open, onClose }) => {
 
         <div className="p-6 space-y-4">
           {/* Tab switcher */}
-          <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl text-xs font-bold">
+          <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-xl text-xs font-bold">
             <button
               type="button"
-              onClick={() => { setTab('otp'); setError(''); }}
+              onClick={() => { setTab('login'); setError(''); }}
               className={`py-2 rounded-lg transition cursor-pointer ${
-                tab === 'otp' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
+                tab === 'login' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-500'
               }`}
             >
-              Telegram OTP
+              Kirish
+            </button>
+            <button
+              type="button"
+              onClick={() => { setTab('register'); setError(''); }}
+              className={`py-2 rounded-lg transition cursor-pointer ${
+                tab === 'register' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-500'
+              }`}
+            >
+              Ro‘yxatdan o‘tish
             </button>
             <button
               type="button"
@@ -128,7 +152,7 @@ export const AuthModal = ({ open, onClose }) => {
                 tab === 'admin' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-500'
               }`}
             >
-              Admin Kirish
+              Admin
             </button>
           </div>
 
@@ -164,8 +188,58 @@ export const AuthModal = ({ open, onClose }) => {
                 {loading ? 'Tekshirilmoqda...' : 'Admin Panelga kirish'}
               </button>
             </form>
-          ) : step === 'phone' ? (
-            <form onSubmit={handleSendOtp} className="space-y-4">
+          ) : tab === 'login' ? (
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Login (username yoki telefon)</label>
+                <div className="relative">
+                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                  <input
+                    type="text"
+                    required
+                    autoComplete="username"
+                    value={loginId}
+                    onChange={(e) => setLoginId(e.target.value)}
+                    placeholder="Masalan: abush yoki +998901234567"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Parol</label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                  <input
+                    type={showPass ? 'text' : 'password'}
+                    required
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPass((v) => !v)}
+                    className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  >
+                    {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+              >
+                <LogIn className="w-4 h-4" />
+                {loading ? 'Tekshirilmoqda...' : 'Kirish'}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleRegister} className="space-y-3.5">
               {/* Role selector */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">Maqsadingizni tanlang</label>
@@ -173,7 +247,7 @@ export const AuthModal = ({ open, onClose }) => {
                   <button
                     type="button"
                     onClick={() => setRole('seeker')}
-                    className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                    className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
                       role === 'seeker'
                         ? 'border-blue-600 bg-blue-50 text-blue-900'
                         : 'border-slate-200 hover:border-slate-300'
@@ -185,7 +259,7 @@ export const AuthModal = ({ open, onClose }) => {
                   <button
                     type="button"
                     onClick={() => setRole('owner')}
-                    className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                    className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
                       role === 'owner'
                         ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
                         : 'border-slate-200 hover:border-slate-300'
@@ -203,92 +277,67 @@ export const AuthModal = ({ open, onClose }) => {
                   <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                   <input
                     type="text"
+                    required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Masalan: Sardor Karimov"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Telefon raqamingiz</label>
-                <div className="relative">
-                  <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                  <input
-                    type="tel"
-                    required
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+998901234567"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-blue-500 outline-none"
-                  />
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
-              >
-                <Send className="w-4 h-4" />
-                {loading ? 'Yuborilmoqda...' : 'Telegram orqali kod olish'}
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={handleVerifyOtp} className="space-y-4">
-              {deepLink && (
-                <a
-                  href={deepLink}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="w-full py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs flex items-center justify-center gap-2 transition"
-                >
-                  <ExternalLink className="w-4 h-4" />
-                  Telegram Botni ochish va Start bosish
-                </a>
-              )}
-
-              {devHint && (
-                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
-                  Dev rejim (Bot ulanmagan): Tasdiqlash kodi — <span className="font-black text-sm">{devHint}</span>
-                </div>
-              )}
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-bold text-slate-700">6 xonali tasdiqlash kodi</label>
-                  <span className="text-xs font-bold text-blue-600 flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5" />
-                    {formatTimer(countdown)}
-                  </span>
-                </div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Login (username yoki telefon)</label>
                 <input
                   type="text"
                   required
-                  maxLength={6}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-                  placeholder="123456"
-                  className="w-full text-center tracking-[0.4em] font-black text-xl py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none"
+                  autoComplete="username"
+                  value={loginId}
+                  onChange={(e) => setLoginId(e.target.value)}
+                  placeholder="Masalan: sardor_99 yoki +998901234567"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:ring-2 focus:ring-emerald-500 outline-none"
                 />
               </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Parol</label>
+                  <input
+                    type={showPass ? 'text' : 'password'}
+                    required
+                    autoComplete="new-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Kamida 4 belgi"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Tasdiqlang</label>
+                  <input
+                    type={showPass ? 'text' : 'password'}
+                    required
+                    autoComplete="new-password"
+                    value={passwordConfirm}
+                    onChange={(e) => setPasswordConfirm(e.target.value)}
+                    placeholder="Qayta kiriting"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                  />
+                </div>
+              </div>
+
+              <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 cursor-pointer">
+                <input type="checkbox" checked={showPass} onChange={(e) => setShowPass(e.target.checked)} />
+                Parolni ko‘rsatish
+              </label>
 
               <button
                 type="submit"
                 disabled={loading}
                 className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
               >
-                <ShieldCheck className="w-4 h-4" />
-                {loading ? 'Tekshirilmoqda...' : 'Tasdiqlash va kirish'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setStep('phone')}
-                className="w-full text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
-              >
-                Raqamni o‘zgartirish
+                <UserPlus className="w-4 h-4" />
+                {loading ? 'Saqlanmoqda...' : 'Ro‘yxatdan o‘tish'}
               </button>
             </form>
           )}

@@ -1,5 +1,6 @@
 const express = require('express');
 const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { get, run } = require('../db');
 const {
@@ -22,6 +23,137 @@ const {
 } = require('../services/telegram');
 
 const router = express.Router();
+
+// Helper: Normalize login identifier (accepts either username or phone number)
+function normalizeLoginId(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  const digits = s.replace(/\D/g, '');
+  // If it looks like a phone number (only phone chars and >= 9 digits)
+  if (/^[+\d\s\-()]+$/.test(s) && digits.length >= 9) {
+    return normalizePhone(s) || s.toLowerCase();
+  }
+  const clean = s.toLowerCase().replace(/\s+/g, '');
+  if (clean.length < 3 || clean.length > 50) return null;
+  return clean;
+}
+
+// 0. Oddiy Ro'yxatdan o'tish (Login/Telefon + Parol)
+router.post('/register', authVerifyLimiter, async (req, res) => {
+  try {
+    const fullName = sanitizeText(req.body.full_name || '', 120);
+    const rawLogin = req.body.login || req.body.phone || '';
+    const loginId = normalizeLoginId(rawLogin);
+    const password = String(req.body.password || '');
+    const role = req.body.role === 'owner' ? 'owner' : 'seeker';
+
+    if (!fullName || fullName.length < 2) {
+      return res.status(400).json({ error: 'Ism-familiyangizni kiriting (kamida 2 belgi)' });
+    }
+    if (!loginId) {
+      return res.status(400).json({ error: 'Login (kamida 3 belgi) yoki telefon raqamni to‘g‘ri kiriting' });
+    }
+    if (password.length < 4) {
+      return res.status(400).json({ error: 'Parol kamida 4 ta belgidan iborat bo‘lsin' });
+    }
+
+    const existing = await get('SELECT id FROM users WHERE LOWER(phone) = LOWER(?)', [loginId]);
+    if (existing) {
+      return res.status(409).json({ error: 'Bu login yoki telefon raqam allaqachon ro‘yxatdan o‘tgan!' });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const insertRes = await run(
+      `INSERT INTO users (full_name, phone, password_hash, role, active_mode, is_verified)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [fullName, loginId, passwordHash, role, role, true]
+    ).catch(() =>
+      run(
+        `INSERT INTO users (full_name, phone, password_hash, role, active_mode, is_verified)
+         VALUES (?, ?, ?, ?, ?, 1)`,
+        [fullName, loginId, passwordHash, role, role]
+      )
+    );
+
+    const user = await get('SELECT * FROM users WHERE id = ?', [insertRes.id]);
+    const { accessToken, refreshToken } = generateTokens(user);
+    await run('UPDATE users SET refresh_token_hash = ? WHERE id = ?', [
+      hashToken(refreshToken),
+      user.id,
+    ]);
+
+    res.status(201).json({
+      accessToken,
+      refreshToken,
+      user: {
+        id: user.id,
+        full_name: user.full_name,
+        phone: user.phone,
+        role: user.role,
+        active_mode: user.active_mode,
+        is_verified: Boolean(user.is_verified),
+        telegram_connected: Boolean(user.telegram_chat_id),
+      },
+    });
+  } catch (err) {
+    console.error('[REGISTER ERROR]', err);
+    res.status(500).json({ error: 'Ro‘yxatdan o‘tishda server xatoligi' });
+  }
+});
+
+// 0b. Oddiy Kirish (Login/Telefon + Parol)
+router.post('/login', authVerifyLimiter, async (req, res) => {
+  try {
+    const rawLogin = req.body.login || req.body.phone || '';
+    const loginId = normalizeLoginId(rawLogin);
+    const password = String(req.body.password || '');
+
+    if (!loginId || !password) {
+      return res.status(400).json({ error: 'Login/telefon va parolni kiriting' });
+    }
+
+    const user = await get('SELECT * FROM users WHERE LOWER(phone) = LOWER(?)', [loginId]);
+    if (!user) {
+      return res.status(401).json({ error: 'Login yoki parol noto‘g‘ri' });
+    }
+    if (user.is_blocked) {
+      return res.status(403).json({ error: 'Akkauntingiz administrator tomonidan bloklangan.' });
+    }
+    if (!user.password_hash) {
+      return res.status(400).json({
+        error: 'Bu akkaunt parolsiz (Telegram OTP orqali) ochilgan. Telegram OTP tabidan kiring yoki yangi login yarating.',
+      });
+    }
+
+    const isMatch = await bcrypt.compare(password, user.password_hash);
+    if (!isMatch) {
+      return res.status(401).json({ error: 'Login yoki parol noto‘g‘ri' });
+    }
+
+    const { accessToken, refreshToken } = generateTokens(user);
+    await run('UPDATE users SET refresh_token_hash = ? WHERE id = ?', [
+      hashToken(refreshToken),
+      user.id,
+    ]);
+
+    res.json({
+      accessToken,
+      refreshToken,
+      user: {
+        id: user.id,
+        full_name: user.full_name,
+        phone: user.phone,
+        role: user.role,
+        active_mode: user.active_mode,
+        is_verified: Boolean(user.is_verified),
+        telegram_connected: Boolean(user.telegram_chat_id),
+      },
+    });
+  } catch (err) {
+    console.error('[LOGIN ERROR]', err);
+    res.status(500).json({ error: 'Kirishda server xatoligi' });
+  }
+});
 
 // 1. OTP yuborish (1 daqiqada 1 marta, 3 daqiqa amal qiladi)
 router.post('/send-otp', otpLimiter, async (req, res) => {

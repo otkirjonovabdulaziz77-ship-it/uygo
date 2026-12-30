@@ -56,6 +56,8 @@ if (isPostgres) {
     }
 
     await pool.query(`ALTER TABLE listings ADD COLUMN IF NOT EXISTS has_3d_tour BOOLEAN NOT NULL DEFAULT FALSE`).catch(() => {});
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash TEXT DEFAULT ''`).catch(() => {});
+    await pool.query(`ALTER TABLE users ALTER COLUMN phone TYPE VARCHAR(60)`).catch(() => {});
     await seedAdmin();
     console.log('✅ PostgreSQL ma’lumotlar bazasi va barcha jadvallar tayyor.');
   };
@@ -91,10 +93,13 @@ if (isPostgres) {
   initDB = async () => {
     const stmts = [
       `PRAGMA foreign_keys = ON;`,
+      `PRAGMA journal_mode = WAL;`,
+      `PRAGMA synchronous = NORMAL;`,
       `CREATE TABLE IF NOT EXISTS users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         full_name TEXT NOT NULL,
         phone TEXT UNIQUE NOT NULL,
+        password_hash TEXT DEFAULT '',
         role TEXT NOT NULL DEFAULT 'seeker' CHECK (role IN ('seeker', 'owner', 'admin')),
         active_mode TEXT NOT NULL DEFAULT 'seeker' CHECK (active_mode IN ('seeker', 'owner')),
         telegram_chat_id TEXT DEFAULT '',
@@ -203,6 +208,7 @@ if (isPostgres) {
     for (const s of stmts) {
       await run(s);
     }
+    await run(`ALTER TABLE users ADD COLUMN password_hash TEXT DEFAULT ''`).catch(() => {});
     await seedAdmin();
     console.log('✅ SQLite (lokal) ma’lumotlar bazasi tayyor:', dbPath);
   };

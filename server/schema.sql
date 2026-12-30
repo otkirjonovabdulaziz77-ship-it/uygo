@@ -4,7 +4,8 @@
 CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
     full_name VARCHAR(120) NOT NULL,
-    phone VARCHAR(20) UNIQUE NOT NULL,
+    phone VARCHAR(60) UNIQUE NOT NULL,
+    password_hash TEXT DEFAULT '',
     role VARCHAR(20) NOT NULL DEFAULT 'seeker' CHECK (role IN ('seeker', 'owner', 'admin')),
     active_mode VARCHAR(20) NOT NULL DEFAULT 'seeker' CHECK (active_mode IN ('seeker', 'owner')),
     telegram_chat_id VARCHAR(64) DEFAULT '',
