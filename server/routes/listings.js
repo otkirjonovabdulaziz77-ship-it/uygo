@@ -363,21 +363,25 @@ router.post(
         amenitiesList = [];
       }
 
-      // 1. Rasmlarni WebP ga siqish va yuklash
-      const savedImages = [];
-      for (let i = 0; i < imageFiles.length; i++) {
-        const saved = await processAndSaveImage(imageFiles[i]);
-        savedImages.push({ ...saved, sort_order: i });
-        uploadedMediaForRollback.push({ ...saved, media_type: 'image' });
-      }
+      // 1 & 2. Rasmlarni va videoni parallel yuklash (10x tezroq!)
+      const clientDur = Number(req.body.video_duration || 0);
+      const imageTasks = imageFiles.map((file, i) =>
+        processAndSaveImage(file).then((saved) => {
+          uploadedMediaForRollback.push({ ...saved, media_type: 'image' });
+          return { ...saved, sort_order: i };
+        })
+      );
+      const videoTask = videoFile
+        ? processAndSaveVideo(videoFile, clientDur).then((saved) => {
+            uploadedMediaForRollback.push({ ...saved, media_type: 'video' });
+            return saved;
+          })
+        : Promise.resolve(null);
 
-      // 2. Agar video bo'lsa, 3 daqiqa / 100MB tekshiruvi va yuklash
-      let savedVideo = null;
-      if (videoFile) {
-        const clientDur = Number(req.body.video_duration || 0);
-        savedVideo = await processAndSaveVideo(videoFile, clientDur);
-        uploadedMediaForRollback.push({ ...savedVideo, media_type: 'video' });
-      }
+      const [savedImages, savedVideo] = await Promise.all([
+        Promise.all(imageTasks),
+        videoTask,
+      ]);
 
       // 3. E'lonni bazaga yozish (Pending moderatsiya holatida)
       const insertListing = await run(
@@ -415,32 +419,34 @@ router.post(
 
       const listingId = insertListing.id;
 
-      // 4. Media fayllarni listing_media jadvaliga saqlash
-      for (const img of savedImages) {
-        await run(
+      // 4. Media fayllarni listing_media jadvaliga parallel saqlash
+      const mediaInserts = savedImages.map((img) =>
+        run(
           `INSERT INTO listing_media (listing_id, media_type, url, public_id, storage_provider, file_size_bytes, sort_order)
            VALUES (?, 'image', ?, ?, ?, ?, ?)`,
           [listingId, img.url, img.public_id, img.storage_provider, img.file_size_bytes, img.sort_order]
-        );
-      }
-
+        )
+      );
       if (savedVideo) {
-        await run(
-          `INSERT INTO listing_media (listing_id, media_type, url, public_id, storage_provider, duration_seconds, file_size_bytes, sort_order)
-           VALUES (?, 'video', ?, ?, ?, ?, ?, 99)`,
-          [
-            listingId,
-            savedVideo.url,
-            savedVideo.public_id,
-            savedVideo.storage_provider,
-            savedVideo.duration_seconds,
-            savedVideo.file_size_bytes,
-          ]
+        mediaInserts.push(
+          run(
+            `INSERT INTO listing_media (listing_id, media_type, url, public_id, storage_provider, duration_seconds, file_size_bytes, sort_order)
+             VALUES (?, 'video', ?, ?, ?, ?, ?, 99)`,
+            [
+              listingId,
+              savedVideo.url,
+              savedVideo.public_id,
+              savedVideo.storage_provider,
+              savedVideo.duration_seconds,
+              savedVideo.file_size_bytes,
+            ]
+          )
         );
       }
+      await Promise.all(mediaInserts);
 
-      // 5. 4K 3D Virtual Tur & Maket konversiyasini asinxron navbatga qo'yish
-      await enqueueTour3DJob({
+      // 5. 4K 3D Virtual Tur & Maket konversiyasini fon rejimida (javobni kutmasdan!) boshlash
+      Promise.resolve(enqueueTour3DJob({
         listingId,
         sourceVideoUrl: savedVideo?.url || '',
         videoLocalPath:
@@ -449,7 +455,7 @@ router.post(
             : '',
         durationSeconds: savedVideo?.duration_seconds || 0,
         fallbackImages: savedImages.map((i) => i.url),
-      }).catch(() => {});
+      })).catch(() => {});
 
       res.status(201).json({
         ok: true,

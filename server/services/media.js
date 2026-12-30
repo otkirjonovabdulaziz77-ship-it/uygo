@@ -150,15 +150,17 @@ async function processAndSaveImage(fileOrBuffer) {
   try {
     const webpBuffer = await sharp(input)
       .rotate()
-      .resize({ width: 1600, height: 1200, fit: 'inside', withoutEnlargement: true })
-      .webp({ quality: 82 })
+      .resize({ width: 1280, height: 960, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 78, effort: 2 })
       .toBuffer();
 
     if (useCloudinary) {
       return await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('Cloudinary rasm yuklash vaqti tugadi')), 35000);
         const stream = cloudinary.uploader.upload_stream(
-          { folder: 'uygo/listings/images', format: 'webp', resource_type: 'image' },
+          { folder: 'uygo/listings/images', format: 'webp', resource_type: 'image', timeout: 35000 },
           (err, result) => {
+            clearTimeout(timer);
             if (err) return reject(err);
             resolve({
               url: result.secure_url,
@@ -202,23 +204,29 @@ async function processAndSaveVideo(file, clientDurationSec = 0) {
     }
 
     if (useCloudinary) {
-      const result = await cloudinary.uploader.upload(tmpPath, {
-        folder: 'uygo/listings/videos',
-        resource_type: 'video',
-        chunk_size: 6000000,
-      });
-      const actualDur = Math.round(result.duration || effectiveDuration);
-      if (actualDur > MAX_VIDEO_DURATION) {
-        cloudinary.uploader.destroy(result.public_id, { resource_type: 'video' }).catch(() => {});
-        throw new Error(`Video davomiyligi 180 soniyadan oshdi (${actualDur}s).`);
+      try {
+        const result = await cloudinary.uploader.upload(tmpPath, {
+          folder: 'uygo/listings/videos',
+          resource_type: 'video',
+          chunk_size: 6000000,
+          timeout: 60000,
+        });
+        const actualDur = Math.round(result.duration || effectiveDuration);
+        if (actualDur > MAX_VIDEO_DURATION) {
+          cloudinary.uploader.destroy(result.public_id, { resource_type: 'video' }).catch(() => {});
+          throw new Error(`Video davomiyligi 180 soniyadan oshdi (${actualDur}s).`);
+        }
+        return {
+          url: result.secure_url,
+          public_id: result.public_id,
+          storage_provider: 'cloudinary',
+          duration_seconds: actualDur,
+          file_size_bytes: file.size,
+        };
+      } catch (cloudErr) {
+        if (cloudErr.message && cloudErr.message.includes('180')) throw cloudErr;
+        console.warn('[CLOUDINARY VIDEO FALLBACK -> LOCAL]:', cloudErr.message);
       }
-      return {
-        url: result.secure_url,
-        public_id: result.public_id,
-        storage_provider: 'cloudinary',
-        duration_seconds: actualDur,
-        file_size_bytes: file.size,
-      };
     }
 
     const ext = path.extname(file.originalname || '.mp4').toLowerCase() || '.mp4';
