@@ -383,6 +383,18 @@ router.post(
         videoTask,
       ]);
 
+      // 2b. Agar to'g'ridan-to'g'ri video URL (YouTube / MP4) berilgan bo'lsa — 0.1 soniyada saqlaymiz!
+      const rawVideoUrl = sanitizeText(req.body.video_url || '', 500).trim();
+      if (!savedVideo && rawVideoUrl && /^https?:\/\//i.test(rawVideoUrl)) {
+        savedVideo = {
+          url: rawVideoUrl,
+          public_id: '',
+          storage_provider: 'external',
+          duration_seconds: 0,
+          file_size_bytes: 0,
+        };
+      }
+
       // 3. E'lonni bazaga yozish (Pending moderatsiya holatida)
       const insertListing = await run(
         `INSERT INTO listings (
@@ -469,6 +481,71 @@ router.post(
       }
       console.error('[CREATE LISTING ERROR]', err);
       res.status(400).json({ error: err.message || 'E’lon yaratishda xatolik' });
+    }
+  }
+);
+
+// 6b. Videoni e'londan keyin alohida tez yuklash (Asosiy e'lonni bloklamaydi!)
+router.post(
+  '/:id/video',
+  authenticateToken,
+  (req, res, next) => {
+    upload.single('video')(req, res, (err) => {
+      if (err) return res.status(400).json({ error: err.message });
+      next();
+    });
+  },
+  async (req, res) => {
+    try {
+      const listingId = Number(req.params.id);
+      if (!listingId) return res.status(400).json({ error: 'Noto‘g‘ri e’lon ID' });
+
+      const listing = await get('SELECT id, owner_id FROM listings WHERE id = ?', [listingId]);
+      if (!listing) return res.status(404).json({ error: 'E’lon topilmadi' });
+      if (listing.owner_id !== req.user.id && req.user.role !== 'admin') {
+        return res.status(403).json({ error: 'Ruxsat yo‘q' });
+      }
+
+      const rawVideoUrl = sanitizeText(req.body.video_url || '', 500).trim();
+      let savedVideo = null;
+
+      if (req.file) {
+        const clientDur = Number(req.body.video_duration || 0);
+        savedVideo = await processAndSaveVideo(req.file, clientDur);
+      } else if (rawVideoUrl && /^https?:\/\//i.test(rawVideoUrl)) {
+        savedVideo = {
+          url: rawVideoUrl,
+          public_id: '',
+          storage_provider: 'external',
+          duration_seconds: 0,
+          file_size_bytes: 0,
+        };
+      } else {
+        return res.status(400).json({ error: 'Video fayl yoki havola yuboring' });
+      }
+
+      await run(`DELETE FROM listing_media WHERE listing_id = ? AND media_type = 'video'`, [listingId]);
+      await run(
+        `INSERT INTO listing_media (listing_id, media_type, url, public_id, storage_provider, duration_seconds, file_size_bytes, sort_order)
+         VALUES (?, 'video', ?, ?, ?, ?, ?, 99)`,
+        [
+          listingId,
+          savedVideo.url,
+          savedVideo.public_id,
+          savedVideo.storage_provider,
+          savedVideo.duration_seconds,
+          savedVideo.file_size_bytes,
+        ]
+      );
+      await run(
+        `UPDATE listings SET has_video = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+        [isPostgres ? true : 1, listingId]
+      );
+
+      res.json({ ok: true, video: savedVideo });
+    } catch (err) {
+      console.error('[VIDEO UPLOAD ERROR]', err);
+      res.status(500).json({ error: err.message || 'Video yuklashda xatolik' });
     }
   }
 );

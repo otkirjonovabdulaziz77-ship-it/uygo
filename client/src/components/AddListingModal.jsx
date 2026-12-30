@@ -32,11 +32,14 @@ export const AddListingModal = ({ open, onClose, onCreated }) => {
 
   const [images, setImages] = useState([]); // { file, preview }
   const [videoFile, setVideoFile] = useState(null);
+  const [videoUrl, setVideoUrl] = useState('');
   const [videoPreview, setVideoPreview] = useState('');
   const [videoDuration, setVideoDuration] = useState(0);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadStage, setUploadStage] = useState('');
+  const videoXhrRef = React.useRef(null);
 
   // Fast browser-side image compression (5 MB phone photo -> ~140 KB JPEG!)
   const compressImageFast = (file) =>
@@ -169,6 +172,7 @@ export const AddListingModal = ({ open, onClose, onCreated }) => {
     setError('');
     setSubmitting(true);
     setUploadProgress(5);
+    setUploadStage('1/2: Rasmlar va e’lon saqlanmoqda...');
 
     try {
       const fd = new FormData();
@@ -192,25 +196,23 @@ export const AddListingModal = ({ open, onClose, onCreated }) => {
       fd.append('landmark', landmark);
       fd.append('latitude', coords[0]);
       fd.append('longitude', coords[1]);
-
-      // Compress images in parallel before uploading -> 10x faster!
-      const compressedImages = await Promise.all(images.map((img) => compressImageFast(img.file)));
-      compressedImages.forEach((file) => fd.append('images', file));
-      if (videoFile) {
-        fd.append('video', videoFile);
-        fd.append('video_duration', String(videoDuration));
+      if (videoUrl.trim()) {
+        fd.append('video_url', videoUrl.trim());
       }
 
-      // Real XMLHttpRequest with live progress % and 120s timeout so it NEVER hangs silently
-      await new Promise((resolve, reject) => {
+      // 1-BOSQICH: Faqat e'lon + siqilgan rasmlarni tez (1–3 soniyada) saqlaymiz!
+      const compressedImages = await Promise.all(images.map((img) => compressImageFast(img.file)));
+      compressedImages.forEach((file) => fd.append('images', file));
+
+      const created = await new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         xhr.open('POST', '/api/listings');
         xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-        xhr.timeout = 120000;
+        xhr.timeout = 60000;
 
         xhr.upload.onprogress = (ev) => {
           if (ev.lengthComputable) {
-            const pct = Math.min(96, Math.max(8, Math.round((ev.loaded / ev.total) * 96)));
+            const pct = Math.min(92, Math.max(8, Math.round((ev.loaded / ev.total) * 92)));
             setUploadProgress(pct);
           }
         };
@@ -219,26 +221,56 @@ export const AddListingModal = ({ open, onClose, onCreated }) => {
           let data = {};
           try { data = JSON.parse(xhr.responseText || '{}'); }
           catch { data = { error: `Server xatosi (HTTP ${xhr.status})` }; }
-          if (xhr.status >= 200 && xhr.status < 300) {
-            setUploadProgress(100);
-            resolve(data);
-          } else {
-            reject(new Error(data.error || `E’lon yuklashda xatolik (HTTP ${xhr.status})`));
-          }
+          if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+          else reject(new Error(data.error || `E’lon yuklashda xatolik (HTTP ${xhr.status})`));
         };
 
         xhr.onerror = () => reject(new Error('Internet yoki server bilan aloqa uzildi. Qayta urinib ko‘ring.'));
-        xhr.ontimeout = () => reject(new Error('Yuklash vaqti tugadi (120s). Video hajmini kichraytirib qayta urining.'));
+        xhr.ontimeout = () => reject(new Error('E’lon yuborish vaqti tugadi. Qayta urining.'));
         xhr.send(fd);
       });
 
+      // 2-BOSQICH: Video fayl bo'lsa — e'lon ALLAQACHON saqlangan! Endi videoni alohida yuklaymiz
+      if (videoFile && created?.id && !videoUrl.trim()) {
+        setUploadStage('2/2: E’lon saqlandi ✅ Video yuklanmoqda...');
+        setUploadProgress(3);
+        try {
+          await new Promise((resolve) => {
+            const vfd = new FormData();
+            vfd.append('video', videoFile);
+            vfd.append('video_duration', String(videoDuration));
+
+            const vxhr = new XMLHttpRequest();
+            videoXhrRef.current = vxhr;
+            vxhr.open('POST', `/api/listings/${created.id}/video`);
+            vxhr.setRequestHeader('Authorization', `Bearer ${token}`);
+            vxhr.timeout = 180000;
+
+            vxhr.upload.onprogress = (ev) => {
+              if (ev.lengthComputable) {
+                const pct = Math.min(98, Math.max(5, Math.round((ev.loaded / ev.total) * 98)));
+                setUploadProgress(pct);
+              }
+            };
+            vxhr.onload = () => { videoXhrRef.current = null; resolve(true); };
+            vxhr.onabort = () => { videoXhrRef.current = null; resolve(false); };
+            vxhr.onerror = () => { videoXhrRef.current = null; resolve(false); };
+            vxhr.ontimeout = () => { videoXhrRef.current = null; resolve(false); };
+            vxhr.send(vfd);
+          });
+        } catch {}
+      }
+
+      setUploadProgress(100);
       onCreated?.();
       onClose();
     } catch (err) {
       setError(err.message);
     } finally {
+      videoXhrRef.current = null;
       setSubmitting(false);
       setUploadProgress(0);
+      setUploadStage('');
     }
   };
 
@@ -540,7 +572,16 @@ export const AddListingModal = ({ open, onClose, onCreated }) => {
                   </label>
                 </div>
               </div>
-              {videoPreview && (
+              <div className="mt-2">
+                <input
+                  type="url"
+                  value={videoUrl}
+                  onChange={(e) => setVideoUrl(e.target.value)}
+                  placeholder="Eng tezi: YouTube / Shorts / MP4 havola qo‘ying (0.1 soniyada yuklanadi!)"
+                  className="w-full px-3 py-2 rounded-xl border border-blue-200 bg-white text-xs font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
+                />
+              </div>
+              {videoPreview && !videoUrl.trim() && (
                 <div className="mt-3 relative rounded-xl overflow-hidden bg-black border border-slate-300">
                   <video src={videoPreview} controls playsInline className="w-full max-h-56 object-contain" />
                   <button
@@ -639,14 +680,29 @@ export const AddListingModal = ({ open, onClose, onCreated }) => {
 
           <div className="pt-2 space-y-2 border-t border-slate-200">
             {submitting && (
-              <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
-                <div
-                  className="bg-blue-600 h-2 transition-all duration-200 rounded-full"
-                  style={{ width: `${uploadProgress || 5}%` }}
-                />
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-bold text-slate-600">
+                  <span>{uploadStage || 'Yuklanmoqda...'}</span>
+                  <span className="text-blue-700">{uploadProgress}%</span>
+                </div>
+                <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+                  <div
+                    className="bg-blue-600 h-2 transition-all duration-200 rounded-full"
+                    style={{ width: `${uploadProgress || 5}%` }}
+                  />
+                </div>
               </div>
             )}
-            <div className="flex items-center justify-end gap-3">
+            <div className="flex items-center justify-end gap-2.5 flex-wrap">
+              {submitting && videoXhrRef.current && (
+                <button
+                  type="button"
+                  onClick={() => videoXhrRef.current?.abort()}
+                  className="px-4 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-extrabold cursor-pointer"
+                >
+                  Videoni o‘tkazib yuborish →
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onClose}
